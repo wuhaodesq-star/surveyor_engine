@@ -1,0 +1,80 @@
+[package]
+name = "surveyor_engine"
+version = "0.1.0"
+edition = "2021"
+description = "Survey-grade rendering engine core: coordinate transforms, format parsers, spatial algorithms, tile management, and render packaging — unified."
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+repository = "https://github.com/wuhaodesq-star/surveyor_engine"
+keywords = ["surveying", "gis", "rendering", "wasm", "wgs84"]
+categories = ["science::geo", "rendering", "graphics", "wasm"]
+
+[lib]
+name = "surveyor_engine"
+# rlib  -> for Rust consumers ("crate")
+# cdylib -> for FFI (.dll / .so / .dylib) and for wasm-bindgen
+crate-type = ["rlib", "cdylib"]
+
+[features]
+# Default: native Rust library with parallel batches.
+default = ["parallel"]
+
+# Enables Rayon-based parallelism in coord_engine, spatial_algorithms, batches.
+parallel = [
+    "coord_engine/parallel",
+    "spatial_algorithms/parallel",
+]
+
+# Compile the C ABI surface. Use with `crate-type = cdylib` to get a
+# desktop/mobile dynamic library.
+ffi = ["coord_engine/ffi"]
+
+# Compile the wasm-bindgen surface. Build with:
+#   wasm-pack build --target web --no-default-features --features wasm
+wasm = [
+    "coord_engine/wasm",
+    "dep:wasm-bindgen",
+    "dep:js-sys",
+]
+
+# Optional Serde derives.
+serde = [
+    "coord_engine/serde",
+    "data_parsers/serde",
+    "output_layer/serde",
+    "dep:serde",
+]
+
+# Enable the LAZ (compressed LAS) decoder.
+laz = ["data_parsers/laz"]
+
+# Enable the GeoTIFF reader. Already pulled in transitively by spatial_algorithms,
+# but exposing the feature makes it explicit at the top level.
+tiff = ["data_parsers/tiff"]
+
+[dependencies]
+# All sub-crates are pulled as git deps so the consumer doesn't need a
+# checked-out workspace.
+coord_engine        = { git = "https://github.com/wuhaodesq-star/coord_engine.git",        default-features = false }
+data_parsers        = { git = "https://github.com/wuhaodesq-star/data_parsers.git",        default-features = false }
+spatial_algorithms  = { git = "https://github.com/wuhaodesq-star/spatial_algorithms.git",  default-features = false }
+tile_manager        = { git = "https://github.com/wuhaodesq-star/tile_manager.git",        default-features = false }
+output_layer        = { git = "https://github.com/wuhaodesq-star/output_layer.git",        default-features = false }
+
+# Re-exported types.
+nalgebra = { version = "0.33", default-features = false, features = ["std"] }
+thiserror = "1"
+
+# Optional FFI / WASM deps.
+wasm-bindgen = { version = "0.2", optional = true }
+js-sys = { version = "0.3", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+
+[dev-dependencies]
+approx = "0.5"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = 3
+strip = "symbols"
